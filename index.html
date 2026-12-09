@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#090d16" />
+  <title>VoxCortex — Tutor Auditivo Eyes-Free</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #121826;
+      --surface-active: #1c263b;
+      --text: #f3f6fc;
+      --muted: #8b9bb4;
+      --accent: #38bdf8;
+      --speak: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      user-select: none;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 2px;
+    }
+
+    .brand { font-size: 1.1rem; font-weight: 700; letter-spacing: 0.4px; }
+    .badge {
+      font-size: 0.72rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .stage-card {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      padding: 22px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+      transition: border-color 0.25s ease, background 0.25s ease;
+    }
+
+    .stage-card.state-speak {
+      border-color: var(--speak);
+      background: rgba(16, 185, 129, 0.09);
+    }
+
+    .phase-pill {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .state-speak .phase-pill { color: var(--speak); }
+
+    .prompt-text {
+      font-size: 1.35rem;
+      line-height: 1.4;
+      font-weight: 600;
+      max-width: 34ch;
+      min-height: 3.8em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .progress-wrap {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.12s linear;
+    }
+
+    .state-speak .progress-bar { background: var(--speak); }
+
+    .meta-row {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .controls-main {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .btn-primary {
+      height: 68px;
+      border: none;
+      border-radius: 18px;
+      background: var(--accent);
+      color: #04101f;
+      font-size: 1.15rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn-primary:active { transform: scale(0.985); }
+    .btn-primary.playing { background: var(--warn); color: #1a1202; }
+
+    .fsrs-pad {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .btn-fsrs {
+      height: 76px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.95rem;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .btn-fsrs span { font-size: 0.72rem; color: var(--muted); font-weight: 500; }
+    .btn-fsrs.hard { border-color: rgba(239, 68, 68, 0.4); }
+    .btn-fsrs.hard:active { background: rgba(239, 68, 68, 0.2); }
+    .btn-fsrs.good { border-color: rgba(16, 185, 129, 0.4); }
+    .btn-fsrs.good:active { background: rgba(16, 185, 129, 0.2); }
+
+    .settings-bar {
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.84rem;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+    .status-log {
+      font-size: 0.74rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 0 4px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">VoxCortex <span style="color:var(--accent)">Audio</span></div>
+    <div class="badge" id="shieldBadge">Blindagem: Pronta</div>
+  </header>
+
+  <main class="stage-card" id="stageCard">
+    <div class="phase-pill" id="phaseLabel">AULA DEMO • NÍVEL INTERMEDIÁRIO</div>
+    <div class="prompt-text" id="promptText">
+      Toque em Iniciar. Você pode bloquear a tela e usar os botões do fone Bluetooth.
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+    <div class="meta-row">
+      <span id="stepCounter">Passo 0 / 0</span>
+      <span id="fsrsStats">FSRS Local: 0 revisões</span>
+    </div>
+  </main>
+
+  <section class="controls-main">
+    <button class="btn-primary" id="playBtn" type="button">▶ INICIAR AULA EYES-FREE</button>
+    <div class="fsrs-pad">
+      <button class="btn-fsrs hard" id="btnHard" type="button">
+        ↺ Hesitei / Repetir
+        <span>Fone: Faixa Anterior (FSRS Hard)</span>
+      </button>
+      <button class="btn-fsrs good" id="btnGood" type="button">
+        ✓ Dominei / Avançar
+        <span>Fone: Próxima Faixa (FSRS Good)</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="settings-bar">
+    <div class="slider-row">
+      <label for="rateSlider">Calibragem i+1 (EN): <strong id="rateValue">0.95x</strong></label>
+      <input id="rateSlider" type="range" min="0.75" max="1.15" step="0.05" value="0.95" />
+    </div>
+    <div class="status-log">
+      <span id="voiceInfo">Vozes: carregando...</span>
+      <span id="wakeInfo">WakeLock: inativo</span>
+    </div>
+  </section>
+
+  <script>
+    "use strict";
+
+    /* =========================================================================
+       1. AULA DEMO EMBUTIDA (Baseada no Motor Pedagógico: Chunking + Back-chaining)
+       ========================================================================= */
+    const DEMO_LESSON = {
+      id: "workplace_alignment_01",
+      title: "Alinhamento Profissional & Prazos",
+      steps: [
+        { type: "narrator", lang: "pt-BR", rate: 1.08, chunkId: null, text: "Bem-vindo ao VoxCortex. Mantenha os olhos livres e fale sempre em voz alta após o sinal sonoro. Primeiro, ouça a frase real de trabalho." },
+        { type: "model", lang: "en-US", rate: 1.0, chunkId: "same_page", text: "I just want to make sure we're on the same page before we move forward." },
+        { type: "narrator", lang: "pt-BR", rate: 1.08, chunkId: "same_page", text: "Vamos dominar o bloco on the same page de trás para frente, imitando a entonação. Repita:" },
+
+        { type: "model", lang: "en-US", rate: 0.88, chunkId: "same_page", text: "page." },
+        { type: "pause", sec: 1.8, chunkId: "same_page", cue: "speak", label: "Repita: page" },
+
+        { type: "model", lang: "en-US", rate: 0.90, chunkId: "same_page", text: "the same page." },
+        { type: "pause", sec: 2.3, chunkId: "same_page", cue: "speak", label: "Repita: the same page" },
+
+        { type: "model", lang: "en-US", rate: 0.92, chunkId: "same_page", text: "on the same page." },
+        { type: "pause", sec: 2.6, chunkId: "same_page", cue: "speak", label: "Repita: on the same page" },
+
+        { type: "narrator", lang: "pt-BR", rate: 1.08, chunkId: "same_page", text: "Lembre-se: nunca use in. É sempre on the same page. Agora conecte com we're:" },
+        { type: "model", lang: "en-US", rate: 0.94, chunkId: "same_page", text: "we're on the same page." },
+        { type: "pause", sec: 3.0, chunkId: "same_page", cue: "speak", label: "Repita: we're on the same page" },
+        { type: "confirm", lang: "en-US", rate: 0.96, chunkId: "same_page", text: "we're on the same page." },
+
+        { type: "narrator", lang: "pt-BR", rate: 1.08, chunkId: "move_forward", text: "Agora o segundo bloco: antes de avançarmos. Em inglês, before we move forward. De trás para frente:" },
+        { type: "model", lang: "en-US", rate: 0.90, chunkId: "move_forward", text: "move forward." },
+        { type: "pause", sec: 2.3, chunkId: "move_forward", cue: "speak", label: "Repita: move forward" },
+
+        { type: "model", lang: "en-US", rate: 0.94, chunkId: "move_forward", text: "before we move forward." },
+        { type: "pause", sec: 3.0, chunkId: "move_forward", cue: "speak", label: "Repita: before we move forward" },
+
+        { type: "narrator", lang: "pt-BR", rate: 1.08, chunkId: "same_page", text: "Recordação ativa. Sem traduzir ao pé da letra, como você diz: garantir que estamos alinhados? Use make sure." },
+        { type: "pause", sec: 4.2, chunkId: "same_page", cue: "speak", label: "Fale em inglês: garantir que estamos alinhados" },
+        { type: "confirm", lang: "en-US", rate: 0.96, chunkId: "same_page", text: "make sure we're on the same page." },
+
+        { type: "narrator", lang: "pt-BR", rate: 1.08, chunkId: "push_deadline", text: "Terceiro bloco de alta frequência: adiar o prazo. Em reuniões reais, diga push the deadline back. Repita:" },
+        { type: "model", lang: "en-US", rate: 0.92, chunkId: "push_deadline", text: "push the deadline back." },
+        { type: "pause", sec: 3.0, chunkId: "push_deadline", cue: "speak", label: "Repita: push the deadline back" },
+
+        { type: "narrator", lang: "pt-BR", rate: 1.08, chunkId: "push_deadline", text: "Como você perguntaria: nós precisamos adiar o prazo?" },
+        { type: "pause", sec: 4.0, chunkId: "push_deadline", cue: "speak", label: "Fale: nós precisamos adiar o prazo?" },
+        { type: "confirm", lang: "en-US", rate: 0.96, chunkId: "push_deadline", text: "Do we need to push the deadline back?" },
+
+        { type: "narrator", lang: "pt-BR", rate: 1.08, chunkId: "same_page", text: "Desafio final de integração. Diga para um cliente em inglês: Eu só quero garantir que estamos alinhados antes de avançarmos." },
+        { type: "pause", sec: 5.2, chunkId: "same_page", cue: "speak", label: "Construa a frase completa em voz alta" },
+        { type: "confirm", lang: "en-US", rate: 1.0, chunkId: "same_page", text: "I just want to make sure we're on the same page before we move forward." },
+        { type: "narrator", lang: "pt-BR", rate: 1.08, chunkId: null, text: "Ciclo concluído. Se hesitou em algum bloco, aperte voltar no fone para reforçar sua curva de memória." }
+      ]
+    };
+
+    /* =========================================================================
+       2. MEMÓRIA COGNITIVA FSRS LOCAL (IndexedDB Zero-Dependency)
+       ========================================================================= */
+    class FSRSStore {
+      constructor() {
+        this.dbName = "VoxCortexFSRS_v1";
+        this.storeName = "chunks";
+        this.db = null;
+        this.fallbackMap = new Map();
+      }
+
+      async init() {
+        if (!("indexedDB" in window)) return;
+        return new Promise((resolve) => {
+          try {
+            const req = indexedDB.open(this.dbName, 1);
+            req.onupgradeneeded = (e) => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains(this.storeName)) {
+                db.createObjectStore(this.storeName, { keyPath: "id" });
+              }
+            };
+            req.onsuccess = (e) => { this.db = e.target.result; resolve(); };
+            req.onerror = () => resolve();
+          } catch {
+            resolve();
+          }
+        });
+      }
+
+      async recordReview(chunkId, rating) {
+        if (!chunkId) return null;
+        const now = Date.now();
+        const prev = (await this.get(chunkId)) || {
+          id: chunkId,
+          stability: 1.0,   // dias
+          difficulty: 5.0,  // 1..10
+          reps: 0,
+          lapses: 0,
+          lastReview: now,
+          nextReview: now
+        };
+
+        // Atualização simplificada inspirada no FSRS-4.5
+        // rating: 1 (Hard/Again), 3 (Good)
+        const updated = { ...prev, reps: prev.reps + 1, lastReview: now };
+        if (rating === 1) {
+          updated.lapses += 1;
+          updated.difficulty = Math.min(10, prev.difficulty + 1.1);
+          updated.stability = Math.max(0.25, prev.stability * 0.45);
+        } else {
+          updated.difficulty = Math.max(1, prev.difficulty - 0.35);
+          const growth = 1.6 + (10 - updated.difficulty) * 0.18;
+          updated.stability = Number((prev.stability * growth).toFixed(2));
+        }
+        updated.nextReview = now + updated.stability * 86400000;
+
+        await this.put(updated);
+        return updated;
+      }
+
+      async get(id) {
+        if (!this.db) return this.fallbackMap.get(id) || null;
+        return new Promise((resolve) => {
+          const tx = this.db.transaction(this.storeName, "readonly");
+          const req = tx.objectStore(this.storeName).get(id);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      }
+
+      async put(item) {
+        this.fallbackMap.set(item.id, item);
+        if (!this.db) return;
+        return new Promise((resolve) => {
+          const tx = this.db.transaction(this.storeName, "readwrite");
+          tx.objectStore(this.storeName).put(item);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
+      }
+
+      async getTotalReviews() {
+        if (!this.db) {
+          let sum = 0;
+          for (const v of this.fallbackMap.values()) sum += v.reps;
+          return sum;
+        }
+        return new Promise((resolve) => {
+          const tx = this.db.transaction(this.storeName, "readonly");
+          const req = tx.objectStore(this.storeName).getAll();
+          req.onsuccess = () => {
+            const total = (req.result || []).reduce((acc, c) => acc + (c.reps || 0), 0);
+            resolve(total);
+          };
+          req.onerror = () => resolve(0);
+        });
+      }
+    }
+
+    /* =========================================================================
+       3. BLINDAGEM DE ÁUDIO & HARDWARE ANDROID (MediaSession + Doze Keep-Alive)
+       ========================================================================= */
+    class AndroidAudioShield {
+      constructor() {
+        this.ctx = null;
+        this.silentAudio = null;
+        this.silentBlobUrl = null;
+        this.wakeLock = null;
+        this.lastActionTime = 0;
+      }
+
+      // Gera WAV PCM 16-bit mono silencioso de 1s em memória (zero rede)
+      createSilentWavUrl() {
+        const sampleRate = 8000;
+        const numSamples = sampleRate;
+        const dataSize = numSamples * 2;
+        const buffer = new ArrayBuffer(44 + dataSize);
+        const view = new DataView(buffer);
+
+        const writeStr = (offset, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+        };
+
+        writeStr(0, "RIFF");
+        view.setUint32(4, 36 + dataSize, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);       // Subchunk1Size (PCM)
+        view.setUint16(20, 1, true);        // AudioFormat (1 = PCM)
+        view.setUint16(22, 1, true);        // NumChannels (1)
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true); // ByteRate
+        view.setUint16(32, 2, true);        // BlockAlign
+        view.setUint16(34, 16, true);       // BitsPerSample
+        writeStr(36, "data");
+        view.setUint32(40, dataSize, true);
+        // Bytes de dados já são 0x00 (silêncio absoluto)
+
+        const blob = new Blob([buffer], { type: "audio/wav" });
+        return URL.createObjectURL(blob);
+      }
+
+      // Deve ser chamado DENTRO do evento de clique do usuário (Política Autoplay)
+      async unlock() {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!this.ctx) this.ctx = new AudioCtx();
+        if (this.ctx.state === "suspended") await this.ctx.resume();
+
+        if (!this.silentAudio) {
+          this.silentBlobUrl = this.createSilentWavUrl();
+          this.silentAudio = new Audio(this.silentBlobUrl);
+          this.silentAudio.loop = true;
+          this.silentAudio.setAttribute("playsinline", "");
+        }
+
+        try {
+          await this.silentAudio.play();
+        } catch (err) {
+          console.warn("Silent anchor play warning:", err);
+        }
+
+        await this.acquireWakeLock();
+      }
+
+      pauseShield() {
+        if (this.silentAudio && !this.silentAudio.paused) {
+          this.silentAudio.pause();
+        }
+        this.releaseWakeLock();
+        if ("mediaSession" in navigator) {
+          navigator.mediaSession.playbackState = "paused";
+        }
+      }
+
+      async acquireWakeLock() {
+        if (!("wakeLock" in navigator)) return false;
+        try {
+          this.wakeLock = await navigator.wakeLock.request("screen");
+          this.wakeLock.addEventListener("release", () => {
+            document.getElementById("wakeInfo").textContent = "WakeLock: liberado (fundo ativo)";
+          });
+          document.getElementById("wakeInfo").textContent = "WakeLock: ativo";
+          return true;
+        } catch {
+          document.getElementById("wakeInfo").textContent = "WakeLock: indisponível";
+          return false;
+        }
+      }
+
+      releaseWakeLock() {
+        if (this.wakeLock) {
+          this.wakeLock.release().catch(() => {});
+          this.wakeLock = null;
+        }
+      }
+
+      // Earcons sintetizados em Web Audio (zero arquivos MP3, sem cliques/pops)
+      playEarcon(kind) {
+        if (!this.ctx || this.ctx.state !== "running") return;
+        const now = this.ctx.currentTime;
+
+        const tone = (freq, startOffset, dur, peakGain = 0.08) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + startOffset);
+
+          gain.gain.setValueAtTime(0.0001, now + startOffset);
+          gain.gain.linearRampToValueAtTime(peakGain, now + startOffset + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + dur);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.onended = () => { osc.disconnect(); gain.disconnect(); };
+
+          osc.start(now + startOffset);
+          osc.stop(now + startOffset + dur + 0.02);
+        };
+
+        if (kind === "speak") {
+          tone(440, 0, 0.12, 0.07);
+          tone(587.33, 0.11, 0.16, 0.08);
+        } else if (kind === "confirm") {
+          tone(523.25, 0, 0.11, 0.05);
+        } else if (kind === "hard") {
+          tone(329.63, 0, 0.14, 0.06);
+          tone(293.66, 0.12, 0.16, 0.06);
+        }
+      }
+
+      // Silêncio cronometrado na Audio Thread (não congela com tela apagada no Android)
+      waitAudioPrecision(seconds, signal, onTick) {
+        return new Promise((resolve) => {
+          if (signal.aborted) return resolve();
+
+          const startMs = Date.now();
+          const totalMs = seconds * 1000;
+          let finished = false;
+          let uiTimer = null;
+          let osc = null;
+          let gain = null;
+
+          const cleanup = () => {
+            if (finished) return;
+            finished = true;
+            if (uiTimer) clearInterval(uiTimer);
+            signal.removeEventListener("abort", onAbort);
+            try {
+              if (osc) { osc.onended = null; osc.stop(); osc.disconnect(); }
+              if (gain) gain.disconnect();
+            } catch {}
+            resolve();
+          };
+
+          const onAbort = () => cleanup();
+          signal.addEventListener("abort", onAbort, { once: true });
+
+          if (onTick) {
+            uiTimer = setInterval(() => {
+              const pct = Math.min(100, ((Date.now() - startMs) / totalMs) * 100);
+              onTick(pct);
+            }, 80);
+          }
+
+          if (this.ctx && this.ctx.state === "running") {
+            osc = this.ctx.createOscillator();
+            gain = this.ctx.createGain();
+            gain.gain.value = 0; // Silêncio absoluto na saída
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.onended = () => {
+              if (onTick) onTick(100);
+              cleanup();
+            };
+            const now = this.ctx.currentTime;
+            osc.start(now);
+            osc.stop(now + seconds);
+          } else {
+            setTimeout(() => {
+              if (onTick) onTick(100);
+              cleanup();
+            }, totalMs);
+          }
+        });
+      }
+
+      bindMediaSession(handlers) {
+        if (!("mediaSession" in navigator)) return;
+        const safe = (fn) => () => {
+          const now = Date.now();
+          if (now - this.lastActionTime < 250) return; // Debounce AVRCP Bluetooth
+          this.lastActionTime = now;
+          fn();
+        };
+
+        const map = {
+          play: safe(handlers.onPlay),
+          pause: safe(handlers.onPause),
+          previoustrack: safe(handlers.onHard),
+          nexttrack: safe(handlers.onGood),
+          seekbackward: safe(handlers.onHard),
+          seekforward: safe(handlers.onGood)
+        };
+
+        for (const [action, fn] of Object.entries(map)) {
+          try { navigator.mediaSession.setActionHandler(action, fn); } catch {}
+        }
+      }
+
+      updateMediaMetadata(title, artist, isPlaying) {
+        if (!("mediaSession" in navigator)) return;
+        try {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: title || "VoxCortex Eyes-Free",
+            artist: artist || "Tutor Cognitivo de Inglês",
+            album: DEMO_LESSON.title
+          });
+          navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
+        } catch {}
+      }
+
+      destroy() {
+        this.pauseShield();
+        if (this.silentBlobUrl) URL.revokeObjectURL(this.silentBlobUrl);
+        if (this.ctx) this.ctx.close().catch(() => {});
+      }
+    }
+
+    /* =========================================================================
+       4. MOTOR DE VOZ (Web Speech API com Watchdog Anti-Travamento no Android)
+       ========================================================================= */
+    class SpeechEngine {
+      constructor() {
+        this.voices = [];
+        this.loadVoices();
+        if ("speechSynthesis" in window) {
+          window.speechSynthesis.onvoiceschanged = () => this.loadVoices();
+        }
+      }
+
+      loadVoices() {
+        if (!("speechSynthesis" in window)) return;
+        this.voices = window.speechSynthesis.getVoices() || [];
+        const enCount = this.voices.filter((v) => v.lang.toLowerCase().startsWith("en")).length;
+        const ptCount = this.voices.filter((v) => v.lang.toLowerCase().startsWith("pt")).length;
+        const el = document.getElementById("voiceInfo");
+        if (el) el.textContent = `Vozes: ${enCount} EN / ${ptCount} PT`;
+      }
+
+      pickVoice(lang) {
+        if (!this.voices.length) this.loadVoices();
+        const prefix = lang.toLowerCase().slice(0, 2);
+        const exact = this.voices.filter((v) => v.lang.toLowerCase().replace("_", "-") === lang.toLowerCase());
+        const pool = exact.length ? exact : this.voices.filter((v) => v.lang.toLowerCase().startsWith(prefix));
+        // Prioriza vozes Google locais/naturais no Android
+        return (
+          pool.find((v) => /google|natural|enhanced/i.test(v.name)) ||
+          pool.find((v) => v.localService) ||
+          pool[0] ||
+          null
+        );
+      }
+
+      speak(text, lang, rate, signal) {
+        return new Promise((resolve) => {
+          if (signal.aborted || !("speechSynthesis" in window)) return resolve();
+
+          let settled = false;
+          let watchdog = null;
+
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            if (watchdog) clearTimeout(watchdog);
+            signal.removeEventListener("abort", onAbort);
+            resolve();
+          };
+
+          const onAbort = () => {
+            try { window.speechSynthesis.cancel(); } catch {}
+            finish();
+          };
+
+          signal.addEventListener("abort", onAbort, { once: true });
+
+          try { window.speechSynthesis.cancel(); } catch {}
+
+          // Delay de 60ms evita bug conhecido do Chromium Android onde cancel() engole o próximo speak()
+          setTimeout(() => {
+            if (signal.aborted) return finish();
+
+            const utt = new SpeechSynthesisUtterance(text);
+            utt.lang = lang;
+            utt.rate = Math.max(0.6, Math.min(1.4, rate));
+            const voice = this.pickVoice(lang);
+            if (voice) utt.voice = voice;
+
+            utt.onend = finish;
+            utt.onerror = finish;
+
+            // Watchdog de segurança: impede deadlock se o Android suprimir onend com tela apagada
+            const estMs = Math.max(4500, (text.length * 145) / utt.rate + 2500);
+            watchdog = setTimeout(finish, estMs);
+
+            try {
+              window.speechSynthesis.speak(utt);
+            } catch {
+              finish();
+            }
+          }, 60);
+        });
+      }
+
+      stop() {
+        if ("speechSynthesis" in window) {
+          try { window.speechSynthesis.cancel(); } catch {}
+        }
+      }
+    }
+
+    /* =========================================================================
+       5. ORQUESTRADOR DA AULA (Runner + Calibrador i+1 + UI)
+       ========================================================================= */
+    class LessonController {
+      constructor() {
+        this.fsrs = new FSRSStore();
+        this.shield = new AndroidAudioShield();
+        this.speech = new SpeechEngine();
+
+        this.steps = DEMO_LESSON.steps;
+        this.index = 0;
+        this.isPlaying = false;
+        this.enSpeedScale = 0.95;
+        this.abortCtrl = null;
+
+        this.ui = {
+          stageCard: document.getElementById("stageCard"),
+          phaseLabel: document.getElementById("phaseLabel"),
+          promptText: document.getElementById("promptText"),
+          progressBar: document.getElementById("progressBar"),
+          stepCounter: document.getElementById("stepCounter"),
+          fsrsStats: document.getElementById("fsrsStats"),
+          playBtn: document.getElementById("playBtn"),
+          btnHard: document.getElementById("btnHard"),
+          btnGood: document.getElementById("btnGood"),
+          rateSlider: document.getElementById("rateSlider"),
+          rateValue: document.getElementById("rateValue"),
+          shieldBadge: document.getElementById("shieldBadge")
+        };
+
+        this.bindEvents();
+      }
+
+      async boot() {
+        await this.fsrs.init();
+        await this.refreshStats();
+        this.ui.stepCounter.textContent = `Passo 0 / ${this.steps.length}`;
+      }
+
+      bindEvents() {
+        this.ui.playBtn.addEventListener("click", () => {
+          if (this.isPlaying) this.pause();
+          else this.start();
+        });
+
+        this.ui.btnHard.addEventListener("click", () => this.handleFeedback(1));
+        this.ui.btnGood.addEventListener("click", () => this.handleFeedback(3));
+
+        this.ui.rateSlider.addEventListener("input", (e) => {
+          this.enSpeedScale = parseFloat(e.target.value);
+          this.ui.rateValue.textContent = `${this.enSpeedScale.toFixed(2)}x`;
+        });
+
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible" && this.isPlaying) {
+            this.shield.acquireWakeLock();
+          }
+        });
+
+        window.addEventListener("beforeunload", () => {
+          this.pause();
+          this.shield.destroy();
+        });
+
+        this.shield.bindMediaSession({
+          onPlay: () => this.start(),
+          onPause: () => this.pause(),
+          onHard: () => this.handleFeedback(1),
+          onGood: () => this.handleFeedback(3)
+        });
+      }
+
+      async start() {
+        if (this.isPlaying) return;
+        await this.shield.unlock();
+
+        if (this.index >= this.steps.length) this.index = 0;
+
+        this.isPlaying = true;
+        this.ui.playBtn.textContent = "❚❚ PAUSAR AULA";
+        this.ui.playBtn.classList.add("playing");
+        this.ui.shieldBadge.textContent = "Blindagem: ATIVA (Fundo OK)";
+
+        this.runLoop();
+      }
+
+      pause() {
+        this.isPlaying = false;
+        if (this.abortCtrl) this.abortCtrl.abort();
+        this.speech.stop();
+        this.shield.pauseShield();
+
+        this.ui.stageCard.classList.remove("state-speak");
+        this.ui.playBtn.textContent = "▶ RETOMAR AULA";
+        this.ui.playBtn.classList.remove("playing");
+        this.ui.shieldBadge.textContent = "Blindagem: Pausada";
+      }
+
+      async handleFeedback(rating) {
+        const currentStep = this.steps[Math.min(this.index, this.steps.length - 1)];
+        const chunkId = currentStep ? currentStep.chunkId : null;
+
+        if (chunkId) {
+          await this.fsrs.recordReview(chunkId, rating);
+          await this.refreshStats();
+        }
+
+        if (rating === 1) {
+          // Hard: volta 2 passos para repetir o modelo + pausa
+          this.shield.playEarcon("hard");
+          this.jumpTo(Math.max(0, this.index - 2));
+        } else {
+          // Good: avança para o próximo passo
+          this.shield.playEarcon("confirm");
+          this.jumpTo(Math.min(this.steps.length - 1, this.index + 1));
+        }
+      }
+
+      jumpTo(newIndex) {
+        this.index = newIndex;
+        if (this.isPlaying) {
+          if (this.abortCtrl) this.abortCtrl.abort();
+          this.speech.stop();
+          this.runLoop();
+        } else {
+          this.ui.stepCounter.textContent = `Passo ${this.index + 1} / ${this.steps.length}`;
+        }
+      }
+
+      async refreshStats() {
+        const total = await this.fsrs.getTotalReviews();
+        this.ui.fsrsStats.textContent = `FSRS Local: ${total} revisões`;
+      }
+
+      async runLoop() {
+        if (this.abortCtrl) this.abortCtrl.abort();
+        const ctrl = new AbortController();
+        this.abortCtrl = ctrl;
+        const { signal } = ctrl;
+
+        while (this.isPlaying && this.index < this.steps.length && !signal.aborted) {
+          const step = this.steps[this.index];
+          this.ui.stepCounter.textContent = `Passo ${this.index + 1} / ${this.steps.length}`;
+
+          if (step.type === "pause") {
+            this.ui.stageCard.classList.add("state-speak");
+            this.ui.phaseLabel.textContent = "SUA VEZ — FALE EM VOZ ALTA";
+            this.ui.promptText.textContent = step.label || "Responda agora...";
+            this.ui.progressBar.style.width = "0%";
+            this.shield.updateMediaMetadata(step.label || "Sua vez de falar", "Pausa de Recordação Ativa", true);
+
+            if (step.cue === "speak") this.shield.playEarcon("speak");
+
+            await this.shield.waitAudioPrecision(step.sec, signal, (pct) => {
+              this.ui.progressBar.style.width = `${pct}%`;
+            });
+
+            this.ui.stageCard.classList.remove("state-speak");
+          } else {
+            this.ui.stageCard.classList.remove("state-speak");
+            const isEn = step.lang && step.lang.startsWith("en");
+            const computedRate = isEn ? step.rate * (this.enSpeedScale / 0.95) : step.rate;
+
+            if (step.type === "confirm") this.shield.playEarcon("confirm");
+
+            const labelMap = {
+              narrator: "GUIA COGNITIVO (PT-BR)",
+              model: "MODELO NATIVO (EN-US)",
+              confirm: "CONFIRMAÇÃO NATIVA"
+            };
+            this.ui.phaseLabel.textContent = labelMap[step.type] || "ÁUDIO";
+            this.ui.promptText.textContent = step.text;
+            this.ui.progressBar.style.width = `${((this.index + 1) / this.steps.length) * 100}%`;
+            this.shield.updateMediaMetadata(step.text, labelMap[step.type], true);
+
+            await this.speech.speak(step.text, step.lang, computedRate, signal);
+            if (!signal.aborted) {
+              await this.shield.waitAudioPrecision(0.35, signal);
+            }
+          }
+
+          if (!signal.aborted) {
+            this.index += 1;
+          }
+        }
+
+        if (!signal.aborted && this.index >= this.steps.length) {
+          this.pause();
+          this.ui.phaseLabel.textContent = "LIÇÃO CONCLUÍDA";
+          this.ui.promptText.textContent = "Excelente sessão! Toque em Iniciar para repetir ou testar a calibragem de velocidade.";
+        }
+      }
+    }
+
+    const app = new LessonController();
+    app.boot();
+  </script>
+</body>
+</html>
